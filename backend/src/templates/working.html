@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drug Interaction Predictor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 800px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 16px;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 10px;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            font-family: 'Monaco', monospace;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .help-text {
+            font-size: 12px;
+            color: #999;
+            margin-top: 5px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 600px) {
+            .form-row {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 30px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-predict {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-predict:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-predict:active {
+            transform: translateY(0);
+        }
+
+        .btn-clear {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-clear:hover {
+            background: #e0e0e0;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .result {
+            margin-top: 40px;
+            padding: 25px;
+            background: #f8f9fa;
+            border-radius: 12px;
+            border-left: 5px solid #667eea;
+            display: none;
+        }
+
+        .result.show {
+            display: block;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .result-header {
+            color: #333;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        .prediction-value {
+            font-size: 48px;
+            font-weight: 700;
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        .prediction-bar {
+            width: 100%;
+            height: 10px;
+            background: #e0e0e0;
+            border-radius: 5px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+
+        .prediction-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.5s ease;
+            border-radius: 5px;
+        }
+
+        .prediction-label {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 15px;
+        }
+
+        .result-smiles {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .smiles-item {
+            font-size: 12px;
+        }
+
+        .smiles-item strong {
+            display: block;
+            color: #333;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .smiles-item code {
+            display: block;
+            background: white;
+            padding: 8px;
+            border-radius: 4px;
+            color: #667eea;
+            word-break: break-all;
+            font-family: 'Monaco', monospace;
+            font-size: 12px;
+        }
+
+        .error {
+            margin-top: 20px;
+            padding: 15px;
+            background: #fff3cd;
+            border-left: 5px solid #ffc107;
+            border-radius: 8px;
+            color: #856404;
+            display: none;
+        }
+
+        .error.show {
+            display: block;
+            animation: slideIn 0.3s ease;
+        }
+
+        .error strong {
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            color: #667eea;
+            margin-top: 20px;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .examples {
+            margin-top: 30px;
+            padding-top: 30px;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .examples h3 {
+            color: #333;
+            font-size: 14px;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .example-item {
+            background: #f8f9fa;
+            padding: 10px 15px;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            font-size: 12px;
+            color: #666;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: 1px solid #e0e0e0;
+        }
+
+        .example-item:hover {
+            background: #e8eef5;
+            border-color: #667eea;
+        }
+
+        .example-item code {
+            color: #667eea;
+            font-family: 'Monaco', monospace;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>💊 Drug Interaction Predictor</h1>
+            <p>Predict potential interactions between two drugs using Graph Neural Networks</p>
+        </div>
+
+        <form id="predictionForm">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="smiles1">Drug 1 - SMILES</label>
+                    <input 
+                        type="text" 
+                        id="smiles1" 
+                        placeholder="e.g., CCO (Ethanol)"
+                        required
+                    >
+                    <div class="help-text">Enter SMILES notation for first drug</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="smiles2">Drug 2 - SMILES</label>
+                    <input 
+                        type="text" 
+                        id="smiles2" 
+                        placeholder="e.g., CCN (Ethylamine)"
+                        required
+                    >
+                    <div class="help-text">Enter SMILES notation for second drug</div>
+                </div>
+            </div>
+
+            <div class="button-group">
+                <button type="submit" class="btn-predict">Predict Interaction</button>
+                <button type="reset" class="btn-clear">Clear</button>
+            </div>
+        </form>
+
+        <div class="loading" id="loading">
+            <span class="spinner"></span>
+            <span>Analyzing drug structures...</span>
+        </div>
+
+        <div class="error" id="error">
+            <strong>Error:</strong>
+            <span id="errorMessage"></span>
+        </div>
+
+        <div class="result" id="result">
+            <div class="result-header">Interaction Prediction Result</div>
+            <div class="prediction-value" id="predictionValue">0%</div>
+            <div class="prediction-bar">
+                <div class="prediction-fill" id="predictionFill" style="width: 0%"></div>
+            </div>
+            <div class="prediction-label" id="predictionLabel"></div>
+            <div class="result-smiles">
+                <div class="smiles-item">
+                    <strong>Drug 1</strong>
+                    <code id="resultSmiles1"></code>
+                </div>
+                <div class="smiles-item">
+                    <strong>Drug 2</strong>
+                    <code id="resultSmiles2"></code>
+                </div>
+            </div>
+        </div>
+
+        <div class="examples">
+            <h3>📋 Example SMILES</h3>
+            <div class="example-item">
+                <strong>Ethanol</strong> - <code onclick="setExample('CCO', 'smiles1')">CCO</code>
+            </div>
+            <div class="example-item">
+                <strong>Ethylamine</strong> - <code onclick="setExample('CCN', 'smiles2')">CCN</code>
+            </div>
+            <div class="example-item">
+                <strong>Acetone</strong> - <code onclick="setExample('CC(=O)C', 'smiles1')">CC(=O)C</code>
+            </div>
+            <div class="example-item">
+                <strong>Caffeine (simplified)</strong> - <code onclick="setExample('CN1C=NC2=C1C(=O)N(C(=O)N2C)C', 'smiles1')">CN1C=NC2=C1C(=O)N(C(=O)N2C)C</code>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('predictionForm');
+        const loading = document.getElementById('loading');
+        const error = document.getElementById('error');
+        const errorMessage = document.getElementById('errorMessage');
+        const result = document.getElementById('result');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const smiles1 = document.getElementById('smiles1').value.trim();
+            const smiles2 = document.getElementById('smiles2').value.trim();
+
+            error.classList.remove('show');
+            result.classList.remove('show');
+            loading.style.display = 'flex';
+
+            try {
+                const response = await fetch('/api/predict', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        smiles1,
+                        smiles2
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Prediction failed');
+                }
+
+                displayResult(data);
+            } catch (err) {
+                displayError(err.message);
+            } finally {
+                loading.style.display = 'none';
+            }
+        });
+
+        function displayResult(data) {
+            const percentage = data.percentage;
+            document.getElementById('predictionValue').textContent = percentage.toFixed(1) + '%';
+            document.getElementById('predictionFill').style.width = percentage + '%';
+            
+            let label = '';
+            if (percentage < 30) {
+                label = '🟢 Low Interaction Risk';
+            } else if (percentage < 70) {
+                label = '🟡 Moderate Interaction Risk';
+            } else {
+                label = '🔴 High Interaction Risk';
+            }
+            
+            document.getElementById('predictionLabel').textContent = label;
+            document.getElementById('resultSmiles1').textContent = data.smiles1;
+            document.getElementById('resultSmiles2').textContent = data.smiles2;
+            
+            result.classList.add('show');
+        }
+
+        function displayError(message) {
+            errorMessage.textContent = message;
+            error.classList.add('show');
+        }
+
+        function setExample(smiles, fieldId) {
+            document.getElementById(fieldId).value = smiles;
+        }
+    </script>
+</body>
+</html>
