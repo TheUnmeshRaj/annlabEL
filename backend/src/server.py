@@ -6,7 +6,7 @@ app = Flask(__name__)
 
 # Load model at startup
 DEVICE = 'cpu'
-MODEL_PATH = 'gnn_model (1).pth'
+MODEL_PATH = 'gnn_model.pth'
 MODEL = load_model(MODEL_PATH, DEVICE)
 
 @app.route('/')
