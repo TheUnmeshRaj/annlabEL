@@ -1,6 +1,11 @@
+from typing import Dict, Optional
+from urllib.parse import quote
+
 from compound_resolver import CompoundResolutionError, resolve_compound
 from flask import Flask, jsonify, render_template, request
 from predictor import load_model, predict_interaction
+from rdkit import Chem
+from rdkit.Chem.Draw import rdMolDraw2D
 
 app = Flask(__name__)
 
@@ -8,6 +13,50 @@ app = Flask(__name__)
 DEVICE = 'cpu'
 MODEL_PATH = 'gnn_model.pth'
 MODEL = load_model(MODEL_PATH, DEVICE)
+
+
+def _smiles_to_svg(smiles: Optional[str], size: int = 280) -> Optional[str]:
+    """Render a SMILES string into a standalone SVG data URI."""
+    if not smiles:
+        return None
+
+    try:
+        mol = Chem.MolFromSmiles(smiles)
+        if mol is None:
+            return None
+
+        rdMolDraw2D.PrepareMolForDrawing(mol)
+        drawer = rdMolDraw2D.MolDraw2DSVG(size, size)
+        drawer.DrawMolecule(mol)
+        drawer.FinishDrawing()
+        svg = drawer.GetDrawingText()
+        return f"data:image/svg+xml;utf8,{quote(svg)}"
+    except Exception:
+        return None
+
+
+def _compound_display_name(compound: Dict[str, str], fallback: str) -> str:
+    return compound.get('display_name') or compound.get('original_input') or fallback
+
+
+def _build_interaction_graph(compound_one: Dict[str, str], compound_two: Dict[str, str], probability: float) -> Dict[str, object]:
+    percentage = round(probability * 100, 2)
+    nodes = [
+        {'id': 'drug1', 'label': _compound_display_name(compound_one, 'Compound A')},
+        {'id': 'drug2', 'label': _compound_display_name(compound_two, 'Compound B')},
+    ]
+    edges = [
+        {'source': 'drug1', 'target': 'drug2', 'weight': probability, 'percentage': percentage},
+    ]
+    return {'nodes': nodes, 'edges': edges}
+
+
+def build_visualizations(compound_one: Dict[str, str], compound_two: Dict[str, str], probability: float) -> Dict[str, object]:
+    return {
+        'drug1': {'svg': _smiles_to_svg(compound_one.get('smiles'))},
+        'drug2': {'svg': _smiles_to_svg(compound_two.get('smiles'))},
+        'interaction_graph': _build_interaction_graph(compound_one, compound_two, probability),
+    }
 
 @app.route('/')
 def index():
@@ -47,7 +96,8 @@ def predict():
             'compounds': {
                 'drug1': compound_one,
                 'drug2': compound_two,
-            }
+            },
+            'visualizations': build_visualizations(compound_one, compound_two, prediction),
         })
 
     except Exception as e:

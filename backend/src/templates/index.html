@@ -287,6 +287,57 @@
             margin-bottom: 10px;
         }
 
+        .mol-graph {
+            margin-top: 14px;
+            min-height: 160px;
+            border-radius: 14px;
+            border: 1px dashed rgba(15, 23, 42, 0.2);
+            background: rgba(248, 250, 252, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+        }
+
+        .mol-graph img {
+            width: 100%;
+            height: auto;
+        }
+
+        .mol-graph__placeholder {
+            font-size: 0.85rem;
+            color: #94a3b8;
+            text-align: center;
+        }
+
+        .interaction-graph {
+            margin-top: 24px;
+            border-radius: 18px;
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            background: white;
+            padding: 18px;
+        }
+
+        .interaction-graph svg {
+            width: 100%;
+            height: auto;
+            text-align: center;
+            
+        }
+
+        .interaction-graph__label {
+            margin-top: 12px;
+            text-align: center;
+            font-weight: 600;
+            color: #475569;
+        }
+
+        .interaction-graph__placeholder {
+            text-align: center;
+            color: #94a3b8;
+            font-size: 0.9rem;
+        }
+
         .example-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -398,6 +449,9 @@
                             <div class="meta-row"><span>Formula</span><strong data-compound-formula>—</strong></div>
                             <div class="meta-row"><span>CID</span><strong data-compound-cid>—</strong></div>
                         </div>
+                        <div class="mol-graph" data-compound-graph="drug1">
+                            <p class="mol-graph__placeholder">Visualization pending…</p>
+                        </div>
                     </article>
 
                     <article class="compound-card" data-compound-card="drug2">
@@ -408,7 +462,16 @@
                             <div class="meta-row"><span>Formula</span><strong data-compound-formula>—</strong></div>
                             <div class="meta-row"><span>CID</span><strong data-compound-cid>—</strong></div>
                         </div>
+                        <div class="mol-graph" data-compound-graph="drug2">
+                            <p class="mol-graph__placeholder">Visualization pending…</p>
+                        </div>
                     </article>
+                </div>
+
+                <div class="interaction-graph" id="interactionGraph">
+                    <p class="interaction-graph__placeholder">
+                        Run a prediction to visualize the interaction strength between the compounds.
+                    </p>
                 </div>
             </section>
         </div>
@@ -424,6 +487,7 @@
         const predictionValue = document.getElementById('predictionValue');
         const predictionFill = document.getElementById('predictionFill');
         const predictionLabel = document.getElementById('predictionLabel');
+        const interactionGraph = document.getElementById('interactionGraph');
 
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
@@ -491,6 +555,10 @@
 
             updateCompoundCard('drug1', data.compounds?.drug1, fallback?.smiles1);
             updateCompoundCard('drug2', data.compounds?.drug2, fallback?.smiles2);
+            const visuals = data.visualizations || {};
+            updateCompoundVisualization('drug1', visuals.drug1?.svg);
+            updateCompoundVisualization('drug2', visuals.drug2?.svg);
+            renderInteractionGraph(visuals.interaction_graph, percentage);
 
             resultPanel.style.display = 'flex';
         }
@@ -529,12 +597,75 @@
         function clearCompoundCards() {
             updateCompoundCard('drug1');
             updateCompoundCard('drug2');
+            updateCompoundVisualization('drug1');
+            updateCompoundVisualization('drug2');
+            renderInteractionGraph();
         }
 
         function setPair(smilesA, smilesB) {
             smiles1Input.value = smilesA;
             smiles2Input.value = smilesB;
             hideError();
+        }
+
+        function updateCompoundVisualization(slot, svgData) {
+            const container = document.querySelector(`[data-compound-graph="${slot}"]`);
+            if (!container) return;
+
+            container.innerHTML = '';
+            if (svgData) {
+                const img = document.createElement('img');
+                img.src = svgData;
+                img.alt = slot === 'drug1' ? 'Compound A molecular graph' : 'Compound B molecular graph';
+                container.appendChild(img);
+            } else {
+                const placeholder = document.createElement('p');
+                placeholder.className = 'mol-graph__placeholder';
+                placeholder.textContent = 'Visualization unavailable.';
+                container.appendChild(placeholder);
+            }
+        }
+
+        function renderInteractionGraph(graphData, fallbackPercentage = 0) {
+            if (!interactionGraph) return;
+
+            if (!graphData || !Array.isArray(graphData.nodes) || !Array.isArray(graphData.edges) || !graphData.edges.length) {
+                interactionGraph.innerHTML = '<p class="interaction-graph__placeholder">Graph unavailable.</p>';
+                return;
+            }
+
+            const edge = graphData.edges[0];
+            const percentage = edge.percentage ?? fallbackPercentage;
+            const weight = edge.weight ?? (percentage / 100);
+            const strokeWidth = Math.min(16, Math.max(2, weight * 16));
+            const color = weight < 0.3 ? '#10b981' : weight < 0.7 ? '#f59e0b' : '#ef4444';
+            const labelA = escapeHtml(graphData.nodes[0]?.label || 'Drug A');
+            const labelB = escapeHtml(graphData.nodes[1]?.label || 'Drug B');
+
+            interactionGraph.innerHTML = `
+                <svg viewBox="0 0 360 180" role="img" aria-label="Interaction graph">
+                    <defs>
+                        <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+                            <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="rgba(15,23,42,0.25)" />
+                        </filter>
+                    </defs>
+                    <g filter="url(#shadow)">
+                        <circle cx="90" cy="90" r="32" fill="#0ea5e9" opacity="0.9"></circle>
+                        <text x="90" y="95" text-anchor="middle" fill="#fff" font-size="12">${labelA}</text>
+                        <circle cx="270" cy="90" r="32" fill="#8b5cf6" opacity="0.9"></circle>
+                        <text x="270" y="95" text-anchor="middle" fill="#fff" font-size="12">${labelB}</text>
+                        <line x1="122" y1="90" x2="238" y2="90" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round"></line>
+                        <text x="180" y="75" text-anchor="middle" fill="#475569" font-size="14">${percentage}% probability</text>
+                    </g>
+                </svg>
+                <p class="interaction-graph__label">${describeRisk(percentage)}</p>
+            `;
+        }
+
+        function escapeHtml(text = '') {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
         }
     </script>
 </body>
